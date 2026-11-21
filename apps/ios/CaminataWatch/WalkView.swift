@@ -22,16 +22,16 @@ struct WalkView: View {
                 .foregroundStyle(state.isPaused ? .orange : colour)
 
             Text(LiveFormat.duration(state.elapsed(at: now)))
-                .font(.system(size: 38, weight: .semibold, design: .rounded))
+                .font(.system(size: 44, weight: .bold, design: .rounded))
                 .monospacedDigit()
+                .foregroundStyle(state.isPaused ? Color.orange : Color.white)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
 
-            HStack {
-                figure("Distancia", LiveFormat.distance(state.distance))
-                Spacer()
-                figure("Ritmo", LiveFormat.pace(state.pace))
-            }
+            Text(LiveFormat.distance(state.distance))
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
 
             Button {
                 link.send(state.isPaused ? .resume : .pause)
@@ -53,17 +53,6 @@ struct WalkView: View {
             }
         }
         .padding(.horizontal, 4)
-    }
-
-    private func figure(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.footnote.weight(.semibold))
-                .monospacedDigit()
-        }
     }
 
     private var idle: some View {

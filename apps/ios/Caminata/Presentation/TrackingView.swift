@@ -113,16 +113,36 @@ struct TrackingView: View {
         }
     }
 
+    /// The elapsed time is what gets glanced at mid-walk, so it leads, big
+    /// and at full contrast; the distance sits beside it, smaller.
     private var statsPanel: some View {
-        HStack {
-            stat("Distancia", WalkFormatting.distance(model.stats.distance))
+        HStack(alignment: .center, spacing: 0) {
+            VStack(spacing: 2) {
+                Text(WalkFormatting.duration(model.elapsed))
+                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(model.isPaused ? Color.orange : Color.primary)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Text(model.isPaused ? "En pausa" : "Tiempo")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+
             divider
-            stat(model.isPaused ? "En pausa" : "Tiempo", WalkFormatting.duration(model.elapsed))
-            divider
-            stat("Ritmo", WalkFormatting.pace(model.stats.averagePace))
+
+            VStack(spacing: 2) {
+                Text(WalkFormatting.distance(model.stats.distance))
+                    .font(.headline.monospacedDigit())
+                    .lineLimit(1)
+                Text("Distancia")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 110)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
         // Without this the panel takes every point the ZStack will give it,
         // which is the whole screen.
@@ -132,18 +152,7 @@ struct TrackingView: View {
     /// A bare Divider stretches to whatever height it is offered, and in an
     /// HStack that is however tall the stack is allowed to be.
     private var divider: some View {
-        Divider().frame(height: 34)
-    }
-
-    private func stat(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.title3.monospacedDigit().weight(.semibold))
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
+        Divider().frame(height: 44)
     }
 
     /// Idle: one button to start. Recording: pause or resume beside stop, so

@@ -26,12 +26,12 @@ struct WalkActivityWidget: Widget {
                         .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Figure(label: "Ritmo", value: LiveFormat.pace(state.pace))
-                        .padding(.trailing, 6)
-                }
-                DynamicIslandExpandedRegion(.center) {
                     WalkClock(state: state)
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
+                        .font(.system(.title, design: .rounded).weight(.bold))
+                        .foregroundStyle(state.isPaused ? .orange : .white)
+                        .frame(maxWidth: 140, alignment: .trailing)
+                        .multilineTextAlignment(.trailing)
+                        .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     Label(state.isPaused ? "En pausa" : "Caminata en curso", systemImage: state.isPaused ? "pause.fill" : "figure.walk")
@@ -103,19 +103,25 @@ private struct LockScreenWalk: View {
             .frame(width: 44, height: 44)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(state.isPaused ? "Caminata en pausa" : "Caminata en curso")
-                    .font(.subheadline.weight(.semibold))
-                Text("\(LiveFormat.distance(state.distance))  ·  \(LiveFormat.pace(state.pace))")
-                    .font(.subheadline)
+                Text(state.isPaused ? "En pausa" : "Caminata en curso")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(LiveFormat.distance(state.distance))
+                    .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
 
             Spacer(minLength: 8)
 
+            // The figure the lock screen is woken up for: big, bold and at
+            // full contrast, orange while paused.
             WalkClock(state: state)
-                .font(.system(.title, design: .rounded).weight(.semibold))
-                .frame(maxWidth: 120, alignment: .trailing)
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .foregroundStyle(state.isPaused ? Color.orange : Color.primary)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .frame(maxWidth: 170, alignment: .trailing)
                 .multilineTextAlignment(.trailing)
         }
     }

@@ -66,7 +66,10 @@ refuses a `public` path outside the directory holding the config, so a
   a walk; the raw fixes stay on the phone, where the GPX already covers them. A
   stop happens wherever the walk ended, which is where there is least likely to
   be signal, so a failed upload is not an error — the walk stays queued and
-  `WalkUploader` sends it next time the app opens.
+  `WalkUploader` sends it next time the app opens. A backlog stops at the
+  first walk that cannot get through, except one Firestore refuses outright:
+  that one is skipped and the older ones still go. `CloudWalk` trims a walk to
+  the limits the rules enforce (route, breaks, name) so that should not happen.
 
 - **Pausing** — a walk keeps a list of pauses (`WalkPause`). While paused the
   tracker drops to 3 km accuracy instead of stopping, so iOS keeps the app
@@ -74,7 +77,8 @@ refuses a `public` path outside the directory holding the config, so a
   and no distance is drawn or counted across one: the route is split into
   stretches (`Walk.segments`), drawn with a gap between them. In Firestore the
   route stays one flat list and `breaks` holds the index where each later
-  stretch begins.
+  stretch begins, and `pausedTime` the seconds spent paused, so the history on
+  both sides shows how long the walk took without the coffee in the middle.
 - **Lock screen, Dynamic Island, watch** — `LiveBroadcaster` publishes a
   `LiveWalkState` to the Live Activity (`WalkLiveActivity`, ActivityKit) and to
   the watch (`WatchLink`, WatchConnectivity application context). The clock
@@ -297,7 +301,7 @@ it does, it needs the same 7-day reinstall.
 
 ## Releases
 
-Every version that goes to the phone is tagged (`v0.1.0` … `v0.4.1`) and
+Every version that goes to the phone is tagged (`v0.1.0` … `v0.4.2`) and
 pushed. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
 `apps/ios/project.yml`. The web deploys itself: Vercel builds every push to
 `main` (root `vercel.json`, `outputDirectory: apps/web`).

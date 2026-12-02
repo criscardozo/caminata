@@ -38,9 +38,10 @@ struct WalkMetadata: Equatable, Codable, Identifiable, Sendable {
 
     var isPaused: Bool { isActive && pauseList.last.map { $0.end == nil } == true }
 
+    /// From Play to Stop, minus the time spent paused.
     var duration: TimeInterval? {
         guard let endedAt else { return nil }
-        return endedAt.timeIntervalSince(startedAt)
+        return WalkStats.activeDuration(from: startedAt, to: endedAt, pauses: pauseList)
     }
 
     mutating func apply(_ stats: WalkStats) {

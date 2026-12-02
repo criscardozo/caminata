@@ -2,6 +2,13 @@ import FirebaseAuth
 import FirebaseFirestore
 import Foundation
 
+/// Firestore turned the walk down, as opposed to not being reachable. Sending
+/// the same walk again will get the same answer, so it should not hold up the
+/// rest of the backlog.
+struct WalkRejected: Error {
+    var underlying: Error?
+}
+
 /// Uploads a finished walk so the web history can show it.
 @MainActor
 protocol WalkSyncing: AnyObject {
@@ -37,11 +44,17 @@ final class FirestoreWalkSync: WalkSyncing {
 
     func upload(_ walk: Walk) async throws {
         guard account.userID != nil else { throw SyncError.signedOut }
-        guard let cloud = CloudWalk(walk: walk) else { throw SyncError.nothingToUpload }
+        guard let cloud = CloudWalk(walk: walk) else { throw WalkRejected(underlying: SyncError.nothingToUpload) }
 
         // Merged rather than overwritten, so a name typed on the web survives a
         // later upload of the same walk from the phone.
-        try await document(cloud.id).setData(cloud.firestoreData, merge: true)
+        do {
+            try await document(cloud.id).setData(cloud.firestoreData, merge: true)
+        } catch let error as NSError where error.domain == FirestoreErrorDomain
+            && [FirestoreErrorCode.permissionDenied.rawValue, FirestoreErrorCode.invalidArgument.rawValue]
+                .contains(error.code) {
+            throw WalkRejected(underlying: error)
+        }
     }
 
     func delete(walkID: UUID) async throws {
@@ -81,6 +94,7 @@ extension CloudWalk {
         // Always written, even empty: the upload merges, so a walk uploaded
         // again after a change must replace any breaks it had before.
         data["breaks"] = breaks
+        data["pausedTime"] = pausedTime
         return data
     }
 }

@@ -86,6 +86,27 @@ final class WalkUploaderTests: XCTestCase {
         XCTAssertEqual(uploader.pending().count, 2)
     }
 
+    func testAWalkFirestoreTurnsDownDoesNotHoldBackTheOlderOnes() throws {
+        let older = try storeFinishedWalk(startedAt: TestRoute.start)
+        let newer = try storeFinishedWalk(startedAt: TestRoute.start.addingTimeInterval(7200))
+        sync.rejected = [newer.id]
+
+        runPending()
+
+        XCTAssertEqual(sync.uploaded.map(\.id), [older.id])
+        // Still queued: a later build or rules change may let it through.
+        XCTAssertEqual(uploader.pending().map(\.id), [newer.id])
+    }
+
+    func testAWalkStoppedBeforeItsFirstFixIsNotPending() throws {
+        let metadata = try store.createWalk(startedAt: TestRoute.start)
+        _ = try store.finish(walkID: metadata.id, endedAt: TestRoute.start.addingTimeInterval(5))
+
+        uploader.refreshPendingCount()
+
+        XCTAssertEqual(uploader.pendingCount, 0)
+    }
+
     func testAWalkStillInProgressIsNotUploaded() throws {
         _ = try store.createWalk(startedAt: TestRoute.start)
         XCTAssertTrue(uploader.pending().isEmpty)

@@ -49,4 +49,51 @@ final class CloudWalkTests: XCTestCase {
         let cloud = try XCTUnwrap(CloudWalk(walk: walk))
         XCTAssertEqual(cloud.endedAt, points[points.count - 1].timestamp)
     }
+
+    func testTimeSpentPausedTravelsSoTheWebCanLeaveItOut() throws {
+        var walk = TestRoute.walk()
+        walk.metadata.pauses = [WalkPause(start: walk.startedAt.addingTimeInterval(60),
+                                          end: walk.startedAt.addingTimeInterval(180))]
+        let cloud = try XCTUnwrap(CloudWalk(walk: walk))
+        XCTAssertEqual(cloud.pausedTime, 120, accuracy: 0.001)
+        XCTAssertEqual(cloud.firestoreData["pausedTime"] as? Double, 120)
+    }
+
+    func testAWalkTooLongForTheRulesIsSimplifiedUntilItFits() throws {
+        // A zigzag no tolerance of 5 m can straighten, well past the limit.
+        let limit = 200
+        let count = 300
+        let points = (0..<count).map { i in
+            TrackPoint(
+                coordinate: TestRoute.offset(TestRoute.origin,
+                                             northMetres: Double(i) * 10,
+                                             eastMetres: i.isMultiple(of: 2) ? 0 : 20),
+                altitude: 25, horizontalAccuracy: 5, speed: 1.2,
+                timestamp: TestRoute.start.addingTimeInterval(Double(i) * 8)
+            )
+        }
+        let walk = Walk(
+            metadata: WalkMetadata(id: UUID(), startedAt: TestRoute.start, endedAt: points.last?.timestamp),
+            points: points
+        )
+        XCTAssertGreaterThan(try XCTUnwrap(CloudWalk(walk: walk)).route.count, limit)
+
+        let cloud = try XCTUnwrap(CloudWalk(walk: walk, maxRouteNumbers: limit))
+        XCTAssertLessThanOrEqual(cloud.route.count, limit)
+        XCTAssertGreaterThan(cloud.route.count, 2)
+    }
+
+    func testANameTooLongForTheRulesIsTrimmed() throws {
+        var walk = TestRoute.walk()
+        walk.metadata.name = String(repeating: "Villa Crespo → Palermo ", count: 10)
+        let cloud = try XCTUnwrap(CloudWalk(walk: walk))
+        XCTAssertEqual(cloud.name?.utf16.count, CloudWalk.maxNameLength)
+    }
+
+    func testANameIsTrimmedTheWayTheRulesCountIt() {
+        let flags = String(repeating: "🇦🇷", count: 50) // four UTF-16 units each
+        let fitted = CloudWalk.fitName(flags)
+        XCTAssertEqual(fitted.utf16.count, CloudWalk.maxNameLength)
+        XCTAssertEqual(fitted.count, 20)
+    }
 }

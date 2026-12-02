@@ -30,18 +30,28 @@ final class WalkUploader {
     /// normal outcome rather than a failure worth interrupting anyone over.
     @discardableResult
     func upload(_ walk: Walk) async -> Bool {
-        guard sync.canUpload else {
-            refreshPendingCount()
-            return false
-        }
+        await send(walk) == .uploaded
+    }
+
+    private enum Outcome {
+        case uploaded
+        /// Not reachable, or not signed in: the next walk would fail too.
+        case failed
+        /// Turned down for this walk alone; the next one may well go.
+        case rejected
+    }
+
+    private func send(_ walk: Walk) async -> Outcome {
+        defer { refreshPendingCount() }
+        guard sync.canUpload else { return .failed }
         do {
             try await sync.upload(walk)
             try store.markUploaded(walkID: walk.id, at: Date())
-            refreshPendingCount()
-            return true
+            return .uploaded
+        } catch is WalkRejected {
+            return .rejected
         } catch {
-            refreshPendingCount()
-            return false
+            return .failed
         }
     }
 
@@ -57,9 +67,14 @@ final class WalkUploader {
     }
 
     /// Walks that are finished but have never reached the cloud, newest first.
+    /// A walk stopped before its first fix has nothing to send, so it is not
+    /// waiting for anything.
     func pending() -> [WalkMetadata] {
         let walks = (try? store.listWalks()) ?? []
-        return walks.filter { !$0.isActive && $0.uploadedAt == nil }
+        return walks.filter {
+            !$0.isActive && $0.uploadedAt == nil
+                && (try? store.loadPoints($0.id).isEmpty) == false
+        }
     }
 
     func refreshPendingCount() {
@@ -68,17 +83,16 @@ final class WalkUploader {
     }
 
     /// Works through the backlog, stopping at the first failure: if one upload
-    /// could not go out, the next one will not either.
+    /// could not go out, the next one will not either. A walk Firestore turned
+    /// down is skipped instead, so it cannot hold back every walk older than it.
     func uploadPending() async {
         guard sync.canUpload else {
             refreshPendingCount()
             return
         }
         for metadata in pending().prefix(Self.backlogLimit) {
-            guard let walk = try? store.loadWalk(metadata.id), !walk.points.isEmpty else {
-                continue
-            }
-            guard await upload(walk) else { return }
+            guard let walk = try? store.loadWalk(metadata.id) else { continue }
+            if await send(walk) == .failed { return }
         }
     }
 }

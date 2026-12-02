@@ -11,6 +11,12 @@ struct CloudWalk: Equatable, Sendable {
     /// the web map can be zoomed in and the image cannot.
     static let routeTolerance: Double = 5
 
+    /// The limits `firebase/firestore.rules` enforces. A walk over any of
+    /// them would be refused on every attempt, so it is trimmed to fit here.
+    static let maxRouteNumbers = 20000
+    static let maxBreaks = 1000
+    static let maxNameLength = 80
+
     var id: UUID
     var name: String?
     var routeColor: String?
@@ -28,13 +34,29 @@ struct CloudWalk: Equatable, Sendable {
     /// `route`). Empty for a walk that was never paused. Kept beside the flat
     /// route rather than nesting arrays, which Firestore does not allow.
     var breaks: [Int]
+    /// Seconds spent paused between Play and Stop.
+    var pausedTime: TimeInterval
 
-    init?(walk: Walk) {
+    /// `maxRouteNumbers` is a parameter only so a test can reach it without a
+    /// walk of ten thousand points.
+    init?(walk: Walk, maxRouteNumbers: Int = CloudWalk.maxRouteNumbers) {
         guard let endedAt = walk.endedAt ?? walk.points.last?.timestamp else { return nil }
 
         let stats = walk.stats
-        let stretches = walk.segments.map {
-            RouteSimplifier.simplify($0.map(\.coordinate), tolerance: Self.routeTolerance)
+        var segments = walk.segments.map { $0.map(\.coordinate) }
+        // Beyond this many pauses the extra stretches are joined to the last
+        // one: a line drawn across a pause beats a walk that never uploads.
+        if segments.count > Self.maxBreaks + 1 {
+            let tail = segments[Self.maxBreaks...].flatMap { $0 }
+            segments = Array(segments[..<Self.maxBreaks]) + [tail]
+        }
+        // Simplified harder until it fits, which only a walk of many hours
+        // ever needs.
+        var tolerance = Self.routeTolerance
+        var stretches = Self.simplify(segments, tolerance: tolerance)
+        while stretches.reduce(0, { $0 + $1.count }) * 2 > maxRouteNumbers {
+            tolerance *= 2
+            stretches = Self.simplify(segments, tolerance: tolerance)
         }
         var breaks: [Int] = []
         var count = 0
@@ -44,7 +66,7 @@ struct CloudWalk: Equatable, Sendable {
         }
 
         self.id = walk.id
-        self.name = walk.metadata.name
+        self.name = walk.metadata.name.map(Self.fitName)
         self.routeColor = walk.metadata.routeColor
         self.startedAt = walk.startedAt
         self.endedAt = endedAt
@@ -54,6 +76,24 @@ struct CloudWalk: Equatable, Sendable {
         self.pointCount = walk.points.count
         self.route = stretches.flatMap { $0.flatMap { [$0.latitude, $0.longitude] } }
         self.breaks = breaks
+        self.pausedTime = walk.startedAt <= endedAt
+            ? walk.metadata.pauseList.pausedTime(within: walk.startedAt...endedAt)
+            : 0
+    }
+
+    private static func simplify(_ segments: [[Coordinate]], tolerance: Double) -> [[Coordinate]] {
+        segments.map { RouteSimplifier.simplify($0, tolerance: tolerance) }
+    }
+
+    /// The rules count UTF-16 code units (checked in the emulator: 80 arrows
+    /// pass, 40 flags of four units each do not), so that is what is trimmed
+    /// to, a whole character at a time.
+    static func fitName(_ name: String) -> String {
+        var fitted = name
+        while fitted.utf16.count > maxNameLength {
+            fitted.removeLast()
+        }
+        return fitted
     }
 
     var segments: [[Coordinate]] {

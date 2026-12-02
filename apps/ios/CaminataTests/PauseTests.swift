@@ -44,6 +44,15 @@ final class PauseStatsTests: XCTestCase {
         XCTAssertEqual(stats.elapsed, 1080 - 750, accuracy: 0.001)
     }
 
+    func testTheHistoryDurationLeavesOutTimeSpentPaused() {
+        let start = TestRoute.start
+        let metadata = WalkMetadata(
+            id: UUID(), startedAt: start, endedAt: start.addingTimeInterval(5400),
+            pauses: [WalkPause(start: start.addingTimeInterval(900), end: start.addingTimeInterval(4500))]
+        )
+        XCTAssertEqual(metadata.duration ?? -1, 1800, accuracy: 0.001)
+    }
+
     func testAWalkIsCutIntoStretchesAtItsPauses() {
         let points = [point(north: 0, at: 0), point(north: 100, at: 80), point(north: 1200, at: 1000), point(north: 1300, at: 1080)]
         let pauses = [WalkPause(start: t0.addingTimeInterval(200), end: t0.addingTimeInterval(950))]

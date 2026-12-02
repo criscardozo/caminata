@@ -28,7 +28,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
              'startedAt', 'endedAt', 'distance', 'movingTime',
              'elevationGain', 'pointCount', 'route', 'uploadedAt',
-             'name', 'routeColor', 'breaks'
+             'name', 'routeColor', 'breaks', 'pausedTime'
            ])
         && request.resource.data.startedAt is timestamp
         && request.resource.data.endedAt is timestamp
@@ -51,6 +51,11 @@ service cloud.firestore {
         && (!('breaks' in request.resource.data)
             || (request.resource.data.breaks is list
                 && request.resource.data.breaks.size() <= 1000))
+        // Seconds spent paused, so the web can show how long the walk took
+        // without counting the coffee in the middle.
+        && (!('pausedTime' in request.resource.data)
+            || (request.resource.data.pausedTime is number
+                && request.resource.data.pausedTime >= 0))
         && (!('routeColor' in request.resource.data)
             || (request.resource.data.routeColor is string
                 && request.resource.data.routeColor.matches('^#[0-9A-Fa-f]{6}$')));

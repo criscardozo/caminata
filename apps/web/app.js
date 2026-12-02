@@ -167,6 +167,7 @@ function toWalk(snapshot) {
     endedAt: data.endedAt?.toDate() ?? null,
     distance: data.distance ?? 0,
     movingTime: data.movingTime ?? 0,
+    pausedTime: Number.isFinite(data.pausedTime) && data.pausedTime > 0 ? data.pausedTime : 0,
     elevationGain: data.elevationGain ?? 0,
     pointCount: data.pointCount ?? 0,
     coordinates,
@@ -221,7 +222,11 @@ async function saveName(walkId, raw) {
 // --- rendering ------------------------------------------------------------
 
 function openStats(walk) {
-  const elapsed = walk.endedAt ? (walk.endedAt - walk.startedAt) / 1000 : walk.movingTime;
+  // Time paused does not count. Walks uploaded before the phone sent it have
+  // no pausedTime, and show the full span as they always did.
+  const elapsed = walk.endedAt
+    ? Math.max(0, (walk.endedAt - walk.startedAt) / 1000 - walk.pausedTime)
+    : walk.movingTime;
   el("stats-title").textContent = displayName(walk);
   el("stats-body").innerHTML = [
     ["Distancia", metres(walk.distance)],

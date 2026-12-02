@@ -6,7 +6,7 @@ agent needs on top of it.
 
 ## Working rules
 
-- **Public repo.** Never commit secrets. `GoogleService-Info.plist`, `.env*`,
+- **Public repo.** Never commit secrets. `GoogleService-Info.plist`, `.env*.local`,
   `.vercel/` and emulator logs are gitignored; `apps/web/firebase-config.js` is
   committed on purpose (public by design, key restricted by HTTP referrer).
 - **Free tiers only.** Firebase Spark, Vercel hobby, free Apple account. No

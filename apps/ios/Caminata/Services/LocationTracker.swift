@@ -37,7 +37,9 @@ final class LocationTracker: NSObject, LocationTracking {
         self.manager = manager
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        // `Best` rather than `BestForNavigation`: the latter is meant for a
+        // phone on a charger in a car, and a walk does not need it.
+        manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.activityType = .fitness
         manager.distanceFilter = 5
         // Left to its own devices iOS pauses updates when it thinks you have
@@ -65,7 +67,7 @@ final class LocationTracker: NSObject, LocationTracking {
     }
 
     func setIdle(_ idle: Bool) {
-        manager.desiredAccuracy = idle ? kCLLocationAccuracyThreeKilometers : kCLLocationAccuracyBestForNavigation
+        manager.desiredAccuracy = idle ? kCLLocationAccuracyThreeKilometers : kCLLocationAccuracyBest
         manager.distanceFilter = idle ? CLLocationDistanceMax : 5
     }
 }

@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -34,9 +35,14 @@ struct WalkActivityWidget: Widget {
                         .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Label(state.isPaused ? "En pausa" : "Caminata en curso", systemImage: state.isPaused ? "pause.fill" : "figure.walk")
-                        .font(.caption)
-                        .foregroundStyle(state.isPaused ? .orange : colour)
+                    HStack {
+                        Label(state.isPaused ? "En pausa" : "Caminata en curso", systemImage: state.isPaused ? "pause.fill" : "figure.walk")
+                            .font(.caption)
+                            .foregroundStyle(state.isPaused ? .orange : colour)
+                        Spacer()
+                        PauseToggle(isPaused: state.isPaused)
+                    }
+                    .padding(.horizontal, 6)
                 }
             } compactLeading: {
                 Image(systemName: state.isPaused ? "pause.fill" : "figure.walk")
@@ -68,6 +74,31 @@ struct WalkClock: View {
         )
         .monospacedDigit()
         .multilineTextAlignment(.center)
+    }
+}
+
+/// Pause or resume without unlocking: the intent runs in the app, which is
+/// already awake recording the walk.
+private struct PauseToggle: View {
+    let isPaused: Bool
+
+    var body: some View {
+        Group {
+            if isPaused {
+                Button(intent: ResumeWalkIntent()) {
+                    Label("Reanudar", systemImage: "play.fill")
+                }
+                .tint(.green)
+            } else {
+                Button(intent: PauseWalkIntent()) {
+                    Label("Pausar", systemImage: "pause.fill")
+                }
+                .tint(.orange)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
     }
 }
 
@@ -117,15 +148,21 @@ private struct LockScreenWalk: View {
 
             Spacer(minLength: 8)
 
-            // The figure the lock screen is woken up for: big, bold and at
-            // full contrast, orange while paused.
-            WalkClock(state: state)
-                .font(.system(size: 40, weight: .bold, design: .rounded))
-                .foregroundStyle(state.isPaused ? Color.orange : Color.primary)
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-                .frame(maxWidth: 170, alignment: .trailing)
-                .multilineTextAlignment(.trailing)
+            VStack(alignment: .trailing, spacing: 6) {
+                // The figure the lock screen is woken up for: big, bold and at
+                // full contrast, orange while paused.
+                WalkClock(state: state)
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundStyle(state.isPaused ? Color.orange : Color.primary)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .frame(maxWidth: 170, alignment: .trailing)
+                    .multilineTextAlignment(.trailing)
+
+                if !isStale {
+                    PauseToggle(isPaused: state.isPaused)
+                }
+            }
         }
     }
 }

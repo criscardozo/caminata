@@ -12,17 +12,14 @@ struct LiveWalkState: Codable, Hashable, Sendable {
     var clockStart: Date
     var pausedAt: Date?
     var distance: Double
-    /// Seconds per kilometre, or nil until enough ground is covered.
-    var pace: TimeInterval?
     var routeColor: String
 
     var isPaused: Bool { pausedAt != nil }
 
-    init(elapsed: TimeInterval, at now: Date, pausedAt: Date?, distance: Double, pace: TimeInterval?, routeColor: String) {
+    init(elapsed: TimeInterval, at now: Date, pausedAt: Date?, distance: Double, routeColor: String) {
         self.clockStart = (pausedAt ?? now).addingTimeInterval(-elapsed)
         self.pausedAt = pausedAt
         self.distance = distance
-        self.pace = pace
         self.routeColor = routeColor
     }
 

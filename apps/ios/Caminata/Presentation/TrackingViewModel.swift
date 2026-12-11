@@ -66,12 +66,15 @@ final class TrackingViewModel {
         }
         authorizationStatus = self.recorder.authorizationStatus
 
-        self.broadcaster.onCommand = { [weak self] command in
+        let handle: (WatchMessage.Command) -> Void = { [weak self] command in
             switch command {
             case .pause: self?.pause()
             case .resume: self?.resume()
             }
         }
+        // The watch and the Live Activity's buttons ask for the same two things.
+        self.broadcaster.onCommand = handle
+        LiveWalkControl.handler = handle
 
         self.account.onChange = { [weak self] in self?.refreshAccount() }
         self.uploader.onChange = { [weak self] in
@@ -278,7 +281,6 @@ final class TrackingViewModel {
                     at: now,
                     pausedAt: metadata.isPaused ? pauses.last?.start : nil,
                     distance: stats.distance,
-                    pace: stats.averagePace,
                     routeColor: settings.routeColorHex
                 ),
                 startedAt: metadata.startedAt

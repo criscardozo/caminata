@@ -289,18 +289,18 @@ final class LiveWalkStateTests: XCTestCase {
     /// at one moment has to read the same elapsed time at any later one.
     func testTheClockKeepsRunningWithoutUpdates() {
         let now = Date()
-        let state = LiveWalkState(elapsed: 125, at: now, pausedAt: nil, distance: 0, pace: nil, routeColor: "#D9293D")
+        let state = LiveWalkState(elapsed: 125, at: now, pausedAt: nil, distance: 0, routeColor: "#D9293D")
         XCTAssertEqual(state.elapsed(at: now.addingTimeInterval(60)), 185, accuracy: 0.001)
     }
 
     func testAPausedClockStaysPut() {
         let pausedAt = Date()
-        let state = LiveWalkState(elapsed: 125, at: pausedAt.addingTimeInterval(300), pausedAt: pausedAt, distance: 0, pace: nil, routeColor: "#D9293D")
+        let state = LiveWalkState(elapsed: 125, at: pausedAt.addingTimeInterval(300), pausedAt: pausedAt, distance: 0, routeColor: "#D9293D")
         XCTAssertEqual(state.elapsed(at: pausedAt.addingTimeInterval(3600)), 125, accuracy: 0.001)
     }
 
     func testTheStateSurvivesTheTripToTheWatch() {
-        let state = LiveWalkState(elapsed: 42, at: Date(), pausedAt: nil, distance: 812, pace: 540, routeColor: "#0E9F6E")
+        let state = LiveWalkState(elapsed: 42, at: Date(), pausedAt: nil, distance: 812, routeColor: "#0E9F6E")
         XCTAssertEqual(WatchMessage.state(from: WatchMessage.context(for: state)), state)
         XCTAssertNil(WatchMessage.state(from: WatchMessage.context(for: nil)))
     }

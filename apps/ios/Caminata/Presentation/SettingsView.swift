@@ -77,7 +77,10 @@ struct SettingsView: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Color \(hex)")
+                .accessibilityLabel(RouteColor.name(for: hex))
+                .accessibilityAddTraits(
+                    model.settings.routeColorHex.caseInsensitiveCompare(hex) == .orderedSame ? .isSelected : []
+                )
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -7,7 +7,7 @@ final class WalkFormattingTests: XCTestCase {
     }
 
     func testLongDistancesReadInKilometres() {
-        XCTAssertEqual(WalkFormatting.distance(3204), "3.20 km")
+        XCTAssertEqual(WalkFormatting.distance(3204), "3,20 km")
     }
 
     func testDurationsUnderAnHourOmitTheHourField() {

@@ -9,6 +9,13 @@ enum RouteColor {
     /// A small set worth offering, all of them legible over map tiles.
     static let presets = ["#D9293D", "#F2760C", "#0E9F6E", "#2563EB", "#7C3AED", "#111827"]
 
+    /// What VoiceOver reads for each preset, rather than a hex code.
+    static func name(for hex: String) -> String {
+        let names = ["#D9293D": "Rojo", "#F2760C": "Naranja", "#0E9F6E": "Verde",
+                     "#2563EB": "Azul", "#7C3AED": "Violeta", "#111827": "Negro"]
+        return names[hex.uppercased()] ?? "Color personalizado"
+    }
+
     static func hex(from color: Color) -> String {
         let components = UIColor(color).cgColor.components ?? []
         guard components.count >= 3 else { return `default` }

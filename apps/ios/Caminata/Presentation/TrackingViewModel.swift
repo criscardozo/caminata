@@ -109,6 +109,12 @@ final class TrackingViewModel {
         uploader.refreshPendingCount()
     }
 
+    /// Recording, but no fix has been good enough to keep yet. The clock runs
+    /// from Play regardless; this says why the route has not appeared.
+    var isWaitingForFix: Bool {
+        isRecording && !isPaused && coordinates.isEmpty
+    }
+
     var permissionNeeded: Bool {
         authorizationStatus == .denied || authorizationStatus == .restricted
     }

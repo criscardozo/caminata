@@ -7,7 +7,8 @@ enum LiveFormat {
         if metres < 1000 {
             return String(format: "%.0f m", metres)
         }
-        return String(format: "%.2f km", metres / 1000)
+        // Comma as the decimal mark, as it is written in Argentina.
+        return String(format: "%.2f km", metres / 1000).replacingOccurrences(of: ".", with: ",")
     }
 
     static func duration(_ interval: TimeInterval) -> String {

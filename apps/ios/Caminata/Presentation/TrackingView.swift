@@ -78,6 +78,10 @@ struct TrackingView: View {
 
             ForEach(Array(model.segments.enumerated()), id: \.offset) { _, segment in
                 if segment.count > 1 {
+                    // The same pale outline the exported image has, so the
+                    // line reads over parks and dense streets alike.
+                    MapPolyline(coordinates: segment)
+                        .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
                     MapPolyline(coordinates: segment)
                         .stroke(
                             RouteColor.color(from: model.settings.routeColorHex),
@@ -125,9 +129,15 @@ struct TrackingView: View {
                     .foregroundStyle(model.isPaused ? Color.orange : Color.primary)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                Text(model.isPaused ? "En pausa" : "Tiempo")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                Group {
+                    if model.isWaitingForFix {
+                        Label("Buscando GPS…", systemImage: "location.magnifyingglass")
+                    } else {
+                        Text(model.isPaused ? "En pausa" : "Tiempo")
+                    }
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
 

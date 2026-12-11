@@ -24,10 +24,21 @@ final class PhoneLink: NSObject {
         session?.activate()
     }
 
+    /// How long the spinner waits for the phone to confirm. The phone sends
+    /// nothing new while a walk stays paused, so without a limit a lost reply
+    /// would leave the button spinning for good.
+    static let replyTimeout: Duration = .seconds(6)
+
     func send(_ command: WatchMessage.Command) {
         guard let session else { return }
         pendingCommand = command
         lastError = nil
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.replyTimeout)
+            guard let self, self.pendingCommand == command else { return }
+            self.pendingCommand = nil
+            self.lastError = "El iPhone no respondió. Probá de nuevo."
+        }
         session.sendMessage(
             [WatchMessage.commandKey: command.rawValue],
             replyHandler: nil,

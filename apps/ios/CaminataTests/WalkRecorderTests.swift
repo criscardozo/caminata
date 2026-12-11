@@ -154,4 +154,32 @@ final class WalkRecorderTests: XCTestCase {
         // One for the start, one per accepted point.
         XCTAssertEqual(updates, 4)
     }
+
+    func testAWalkStoppedBeforeItsFirstFixIsNotKept() throws {
+        try recorder.start(at: TestRoute.start)
+        let walk = try XCTUnwrap(recorder.stop(at: TestRoute.start.addingTimeInterval(30)))
+
+        XCTAssertTrue(walk.points.isEmpty)
+        XCTAssertTrue(try store.listWalks().isEmpty)
+    }
+
+    func testAnAbandonedWalkWithNoFixesIsDroppedRatherThanClosed() throws {
+        _ = try store.createWalk(startedAt: TestRoute.start)
+
+        try recorder.restore(now: TestRoute.start.addingTimeInterval(3 * 3600))
+
+        XCTAssertTrue(try store.listWalks().isEmpty)
+    }
+
+    func testAFinishedWalkTimesItselfFromPlayNotFromTheFirstFix() throws {
+        let points = TestRoute.lShaped()
+        // The first fix took 20 s to arrive after Play.
+        try recorder.start(at: points[0].timestamp.addingTimeInterval(-20))
+        feed(points)
+        let endedAt = points[points.count - 1].timestamp
+        let walk = try XCTUnwrap(recorder.stop(at: endedAt))
+
+        XCTAssertEqual(walk.stats.elapsed, endedAt.timeIntervalSince(points[0].timestamp) + 20, accuracy: 0.001)
+        XCTAssertEqual(walk.stats.elapsed, try XCTUnwrap(walk.metadata.duration), accuracy: 0.001)
+    }
 }

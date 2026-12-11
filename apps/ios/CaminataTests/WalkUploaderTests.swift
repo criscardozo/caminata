@@ -107,6 +107,48 @@ final class WalkUploaderTests: XCTestCase {
         XCTAssertEqual(uploader.pendingCount, 0)
     }
 
+    func testAPausedWalkUploadedBeforePausedTimeExistedGoesUpAgainWithoutItsName() throws {
+        let walk = try storeFinishedWalk()
+        _ = try store.pause(walkID: walk.id, at: TestRoute.start.addingTimeInterval(30))
+        _ = try store.resume(walkID: walk.id, at: TestRoute.start.addingTimeInterval(90))
+        try store.markUploaded(walkID: walk.id, at: Date(), format: 1)
+        XCTAssertEqual(uploader.pending().map(\.id), [walk.id])
+
+        runPending()
+
+        XCTAssertEqual(sync.uploaded.map(\.id), [walk.id])
+        // The web may have renamed it; a catch-up upload leaves the name be.
+        XCTAssertEqual(sync.includedName, [false])
+        XCTAssertTrue(uploader.pending().isEmpty)
+    }
+
+    func testAnUnpausedWalkFromBeforeIsNotSentAgain() throws {
+        let walk = try storeFinishedWalk()
+        try store.markUploaded(walkID: walk.id, at: Date(), format: 1)
+        XCTAssertTrue(uploader.pending().isEmpty)
+    }
+
+    func testRenamingAnUploadedWalkSendsTheNewName() throws {
+        let walk = try storeFinishedWalk()
+        XCTAssertTrue(runUpload(walk))
+        try store.rename(walkID: walk.id, to: "  Costanera  ")
+        XCTAssertEqual(try store.loadMetadata(walk.id).name, "Costanera")
+
+        runPending()
+
+        XCTAssertEqual(sync.includedName, [true, true])
+        XCTAssertTrue(uploader.pending().isEmpty)
+    }
+
+    func testAnUploadedWalkCannotBeDeletedWhileSignedOut() throws {
+        let walk = try storeFinishedWalk()
+        XCTAssertTrue(runUpload(walk))
+        sync.canUpload = false
+
+        XCTAssertThrowsError(try runDelete(store.loadMetadata(walk.id)))
+        XCTAssertEqual(try store.listWalks().count, 1)
+    }
+
     func testAWalkStillInProgressIsNotUploaded() throws {
         _ = try store.createWalk(startedAt: TestRoute.start)
         XCTAssertTrue(uploader.pending().isEmpty)

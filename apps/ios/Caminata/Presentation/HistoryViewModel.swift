@@ -65,6 +65,8 @@ final class HistoryViewModel {
                     try store.delete(walkID: metadata.id)
                 }
                 removed.append(metadata.id)
+            } catch let error as WalkUploaderError {
+                errorMessage = error.localizedDescription
             } catch {
                 errorMessage = "No se pudo borrar esa caminata de la web. Probá de nuevo con conexión."
             }

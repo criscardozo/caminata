@@ -13,7 +13,7 @@ struct CaminataWidgets: WidgetBundle {
 struct WalkActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WalkActivityAttributes.self) { context in
-            LockScreenWalk(state: context.state)
+            LockScreenWalk(state: context.state, isStale: context.isStale)
                 .padding(16)
                 .activityBackgroundTint(nil)
         } dynamicIsland: { context in
@@ -89,6 +89,9 @@ private struct Figure: View {
 
 private struct LockScreenWalk: View {
     let state: LiveWalkState
+    /// The app has not checked in for a while: it was probably closed, and
+    /// nothing is recording. Better to say so than to keep a clock running.
+    var isStale = false
 
     var body: some View {
         let colour = Color(hex: state.routeColor)
@@ -103,9 +106,9 @@ private struct LockScreenWalk: View {
             .frame(width: 44, height: 44)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(state.isPaused ? "En pausa" : "Caminata en curso")
+                Text(isStale ? "Abrí Caminata para seguir" : state.isPaused ? "En pausa" : "Caminata en curso")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isStale ? Color.orange : Color.secondary)
                 Text(LiveFormat.distance(state.distance))
                     .font(.footnote)
                     .monospacedDigit()

@@ -203,12 +203,15 @@ final class StubSync: WalkSyncing {
     /// Walks the stub turns down the way Firestore's rules would.
     var rejected: Set<UUID> = []
     private(set) var uploaded: [Walk] = []
+    /// Whether each upload carried the name, in order.
+    private(set) var includedName: [Bool] = []
     private(set) var deleted: [UUID] = []
 
-    func upload(_ walk: Walk) async throws {
+    func upload(_ walk: Walk, includeName: Bool) async throws {
         if let failure { throw failure }
         if rejected.contains(walk.id) { throw WalkRejected() }
         uploaded.append(walk)
+        includedName.append(includeName)
     }
 
     func delete(walkID: UUID) async throws {

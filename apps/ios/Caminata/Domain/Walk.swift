@@ -28,6 +28,15 @@ struct WalkMetadata: Equatable, Codable, Identifiable, Sendable {
     /// signed out -- all of which are retried later.
     var uploadedAt: Date?
 
+    /// Which shape of cloud document the walk was last uploaded as (see
+    /// `CloudWalk.format`). Nil for anything uploaded before it was tracked.
+    var cloudFormat: Int?
+
+    /// Renamed on the phone after it was uploaded, so the cloud copy needs the
+    /// new name. Otherwise a re-upload leaves the name alone, so a name typed
+    /// on the web is never overwritten.
+    var nameNeedsSync: Bool?
+
     /// Every pause, in order. Optional so a walk written before pausing
     /// existed still decodes; read it through `pauseList`.
     var pauses: [WalkPause]?
@@ -35,6 +44,15 @@ struct WalkMetadata: Equatable, Codable, Identifiable, Sendable {
     var pauseList: [WalkPause] { pauses ?? [] }
 
     var isActive: Bool { endedAt == nil }
+
+    /// Finished and either never uploaded, or uploaded in a way the cloud copy
+    /// has since fallen behind.
+    var needsUpload: Bool {
+        guard !isActive else { return false }
+        if uploadedAt == nil || nameNeedsSync == true { return true }
+        // Format 2 added `pausedTime`; only a paused walk is missing anything.
+        return (cloudFormat ?? 1) < CloudWalk.format && !pauseList.isEmpty
+    }
 
     var isPaused: Bool { isActive && pauseList.last.map { $0.end == nil } == true }
 
@@ -81,6 +99,11 @@ struct Walk: Equatable, Identifiable, Sendable {
     }
 
     var stats: WalkStats {
-        WalkStats.compute(from: points, endedAt: metadata.endedAt, pauses: metadata.pauseList)
+        WalkStats.compute(
+            from: points,
+            startedAt: metadata.startedAt,
+            endedAt: metadata.endedAt,
+            pauses: metadata.pauseList
+        )
     }
 }

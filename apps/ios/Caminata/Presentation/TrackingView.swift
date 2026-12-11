@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 struct TrackingView: View {
-    @State private var model = TrackingViewModel()
+    @Bindable var model: TrackingViewModel
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var showingHistory = false
     @State private var showingSettings = false
@@ -226,5 +226,5 @@ struct TrackingView: View {
 }
 
 #Preview {
-    TrackingView()
+    TrackingView(model: TrackingViewModel())
 }

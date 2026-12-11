@@ -105,10 +105,24 @@ final class WalkStore {
         return metadata
     }
 
-    func markUploaded(walkID: UUID, at date: Date) throws {
+    func markUploaded(walkID: UUID, at date: Date, format: Int = CloudWalk.format) throws {
         var metadata = try loadMetadata(walkID)
         metadata.uploadedAt = date
+        metadata.cloudFormat = format
+        metadata.nameNeedsSync = nil
         try write(metadata)
+    }
+
+    /// Renames a walk; an empty name goes back to the date. A walk already in
+    /// the cloud is flagged so the new name follows it there.
+    @discardableResult
+    func rename(walkID: UUID, to name: String?) throws -> WalkMetadata {
+        var metadata = try loadMetadata(walkID)
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        metadata.name = trimmed?.isEmpty == false ? trimmed : nil
+        if metadata.uploadedAt != nil { metadata.nameNeedsSync = true }
+        try write(metadata)
+        return metadata
     }
 
     func delete(walkID: UUID) throws {

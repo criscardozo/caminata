@@ -1,5 +1,13 @@
 import Foundation
 
+enum WalkUploaderError: LocalizedError {
+    case signedOut
+
+    var errorDescription: String? {
+        "Esa caminata también está en la web. Iniciá sesión para poder borrarla de los dos lados."
+    }
+}
+
 /// Gets finished walks to Firestore, and keeps trying.
 ///
 /// A walk is stopped wherever the walk ended, which is exactly where there is
@@ -45,7 +53,8 @@ final class WalkUploader {
         defer { refreshPendingCount() }
         guard sync.canUpload else { return .failed }
         do {
-            try await sync.upload(walk)
+            let metadata = (try? store.loadMetadata(walk.id)) ?? walk.metadata
+            try await sync.upload(walk, includeName: metadata.uploadedAt == nil || metadata.nameNeedsSync == true)
             try store.markUploaded(walkID: walk.id, at: Date())
             return .uploaded
         } catch is WalkRejected {
@@ -59,21 +68,23 @@ final class WalkUploader {
     /// fails there is no signal, and deleting locally anyway would strand a
     /// copy on the web that nothing can ever reach again.
     func delete(_ metadata: WalkMetadata) async throws {
-        if metadata.uploadedAt != nil, sync.canUpload {
+        if metadata.uploadedAt != nil {
+            // Signed out, the cloud copy cannot be reached, and deleting only
+            // the local one would strand it on the web for good.
+            guard sync.canUpload else { throw WalkUploaderError.signedOut }
             try await sync.delete(walkID: metadata.id)
         }
         try store.delete(walkID: metadata.id)
         refreshPendingCount()
     }
 
-    /// Walks that are finished but have never reached the cloud, newest first.
-    /// A walk stopped before its first fix has nothing to send, so it is not
-    /// waiting for anything.
+    /// Walks the cloud does not have, or has an outdated copy of, newest
+    /// first. A walk with no fixes has nothing to send, so it is not waiting
+    /// for anything.
     func pending() -> [WalkMetadata] {
         let walks = (try? store.listWalks()) ?? []
         return walks.filter {
-            !$0.isActive && $0.uploadedAt == nil
-                && (try? store.loadPoints($0.id).isEmpty) == false
+            $0.needsUpload && (try? store.loadPoints($0.id).isEmpty) == false
         }
     }
 

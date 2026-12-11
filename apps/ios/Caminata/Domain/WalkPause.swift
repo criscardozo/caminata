@@ -13,6 +13,12 @@ struct WalkPause: Equatable, Codable, Sendable {
         let to = min(end ?? range.upperBound, range.upperBound)
         return max(0, to.timeIntervalSince(from))
     }
+
+    /// True when `date` falls inside this pause; an open pause has no end.
+    /// The moment of resuming already belongs to the walk again.
+    func contains(_ date: Date) -> Bool {
+        date >= start && end.map { date < $0 } != false
+    }
 }
 
 extension Array where Element == WalkPause {

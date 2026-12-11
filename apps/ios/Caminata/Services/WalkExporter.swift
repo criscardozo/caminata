@@ -34,7 +34,7 @@ struct WalkExporter: WalkExporting {
     func export(_ walk: Walk) async throws -> WalkExport {
         let name = WalkFormatting.displayName(for: walk.metadata)
         var renderer = renderer
-        renderer.style.routeColor = RouteColor.uiColor(from: settings.routeColorHex)
+        renderer.style.routeColor = RouteColor.uiColor(from: Self.routeColor(for: walk, fallback: settings.routeColorHex))
 
         let image = try await renderer.render(
             walk: walk,
@@ -63,6 +63,12 @@ struct WalkExporter: WalkExporting {
             imageURL: imageURL,
             gpxURL: gpxURL
         )
+    }
+
+    /// The colour the walk was drawn in when it was recorded, so reopening an
+    /// old walk does not repaint it in whatever the setting says today.
+    static func routeColor(for walk: Walk, fallback: String) -> String {
+        walk.metadata.routeColor.flatMap { RouteColor.isValid($0) ? $0 : nil } ?? fallback
     }
 
     func emailBody(for walk: Walk, webURL: URL? = nil) -> String {

@@ -11,6 +11,10 @@ struct CloudWalk: Equatable, Sendable {
     /// the web map can be zoomed in and the image cannot.
     static let routeTolerance: Double = 5
 
+    /// Bumped when the document gains something an older upload lacks, so
+    /// those walks go up again. 2 added `pausedTime`.
+    static let format = 2
+
     /// The limits `firebase/firestore.rules` enforces. A walk over any of
     /// them would be refused on every attempt, so it is trimmed to fit here.
     static let maxRouteNumbers = 20000

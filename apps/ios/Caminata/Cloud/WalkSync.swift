@@ -14,7 +14,9 @@ struct WalkRejected: Error {
 protocol WalkSyncing: AnyObject {
     /// True when there is both a Firebase configuration and someone signed in.
     var canUpload: Bool { get }
-    func upload(_ walk: Walk) async throws
+    /// `includeName` is false when the walk is already in the cloud and was
+    /// not renamed on the phone, so a name set on the web survives.
+    func upload(_ walk: Walk, includeName: Bool) async throws
     func delete(walkID: UUID) async throws
 }
 
@@ -42,14 +44,14 @@ final class FirestoreWalkSync: WalkSyncing {
 
     var canUpload: Bool { account.isAvailable && account.userID != nil }
 
-    func upload(_ walk: Walk) async throws {
+    func upload(_ walk: Walk, includeName: Bool) async throws {
         guard account.userID != nil else { throw SyncError.signedOut }
         guard let cloud = CloudWalk(walk: walk) else { throw WalkRejected(underlying: SyncError.nothingToUpload) }
 
         // Merged rather than overwritten, so a name typed on the web survives a
         // later upload of the same walk from the phone.
         do {
-            try await document(cloud.id).setData(cloud.firestoreData, merge: true)
+            try await document(cloud.id).setData(cloud.firestoreData(includeName: includeName), merge: true)
         } catch let error as NSError where error.domain == FirestoreErrorDomain
             && [FirestoreErrorCode.permissionDenied.rawValue, FirestoreErrorCode.invalidArgument.rawValue]
                 .contains(error.code) {
@@ -72,7 +74,7 @@ final class FirestoreWalkSync: WalkSyncing {
 extension CloudWalk {
     /// The document the web reads. Dates go as Firestore timestamps so the
     /// browser gets them back as real dates rather than numbers to guess at.
-    var firestoreData: [String: Any] {
+    func firestoreData(includeName: Bool) -> [String: Any] {
         var data: [String: Any] = [
             "startedAt": Timestamp(date: startedAt),
             "endedAt": Timestamp(date: endedAt),
@@ -83,10 +85,11 @@ extension CloudWalk {
             "route": route,
             "uploadedAt": FieldValue.serverTimestamp()
         ]
-        // Left out rather than written as null when there is none, so a name
-        // typed on the web is not wiped by a later upload of the same walk.
-        if let name, !name.isEmpty {
-            data["name"] = name
+        // Merged, so a key left out keeps whatever the cloud has: that is how
+        // a re-upload leaves a name typed on the web alone. When the name is
+        // meant to travel, a cleared one goes as null.
+        if includeName {
+            data["name"] = name.flatMap { $0.isEmpty ? nil : $0 } ?? NSNull()
         }
         if let routeColor, RouteColor.isValid(routeColor) {
             data["routeColor"] = routeColor
@@ -97,4 +100,6 @@ extension CloudWalk {
         data["pausedTime"] = pausedTime
         return data
     }
+
+    var firestoreData: [String: Any] { firestoreData(includeName: true) }
 }

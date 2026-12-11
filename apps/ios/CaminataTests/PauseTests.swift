@@ -154,8 +154,8 @@ final class PauseRecordingTests: XCTestCase {
         XCTAssertEqual(recorder.currentWalk?.stats.distance ?? -1, 0, accuracy: 0.001)
     }
 
-    /// ...but a stale cached fix handed over the moment updates speed back up
-    /// is still turned away, as it is at the very start of a walk.
+    /// ...but a cached fix handed over the moment updates speed back up is
+    /// still turned away: it was taken while the walk was paused.
     func testAStaleFixRightAfterResumingIsRejected() throws {
         let t0 = TestRoute.start
         try recorder.start(at: t0)
@@ -164,9 +164,7 @@ final class PauseRecordingTests: XCTestCase {
         try recorder.resume(at: t0.addingTimeInterval(600))
 
         let cached = fix(north: 20, at: t0.addingTimeInterval(15))
-        guard case .reject(.stale) = recorder.ingest(cached, now: t0.addingTimeInterval(600)) else {
-            return XCTFail("a fix from before resuming should have been refused as stale")
-        }
+        XCTAssertEqual(recorder.ingest(cached, now: t0.addingTimeInterval(600)), .reject(.paused))
     }
 
     func testStoppingWhilePausedEndsTheWalkWhenThePauseBegan() throws {
@@ -197,6 +195,44 @@ final class PauseRecordingTests: XCTestCase {
         XCTAssertTrue(revived.isRecording)
         XCTAssertTrue(revived.isPaused)
         XCTAssertEqual(tracker.idleChanges.last, true)
+    }
+
+    /// iOS can hand over a fix taken just before Pause after the walk is
+    /// already paused. It belongs to the walk, and is kept.
+    func testAFixTakenBeforeThePauseButDeliveredDuringItIsKept() throws {
+        let t0 = TestRoute.start
+        try recorder.start(at: t0)
+        recorder.ingest(fix(north: 0, at: t0), now: t0)
+        try recorder.pause(at: t0.addingTimeInterval(10))
+
+        let late = fix(north: 20, at: t0.addingTimeInterval(8))
+        XCTAssertEqual(recorder.ingest(late, now: t0.addingTimeInterval(12)), .accept)
+        XCTAssertEqual(recorder.points.count, 2)
+    }
+
+    /// The first fix after resuming is not judged against the one before the
+    /// pause for speed, but it still cannot be older than it.
+    func testTheFirstFixAfterResumingCannotGoBackInTime() throws {
+        let t0 = TestRoute.start
+        try recorder.start(at: t0)
+        recorder.ingest(fix(north: 0, at: t0.addingTimeInterval(9)), now: t0.addingTimeInterval(9))
+        try recorder.pause(at: t0.addingTimeInterval(10))
+        try recorder.resume(at: t0.addingTimeInterval(11))
+
+        let old = fix(north: 40, at: t0.addingTimeInterval(8))
+        XCTAssertEqual(recorder.ingest(old, now: t0.addingTimeInterval(12)), .reject(.outOfOrder))
+    }
+
+    /// A fix taken while paused is turned away even if it arrives after Resume.
+    func testAFixTakenDuringThePauseIsRejectedEvenWhenItArrivesLater() throws {
+        let t0 = TestRoute.start
+        try recorder.start(at: t0)
+        recorder.ingest(fix(north: 0, at: t0), now: t0)
+        try recorder.pause(at: t0.addingTimeInterval(10))
+        try recorder.resume(at: t0.addingTimeInterval(60))
+
+        let during = fix(north: 30, at: t0.addingTimeInterval(30))
+        XCTAssertEqual(recorder.ingest(during, now: t0.addingTimeInterval(61)), .reject(.paused))
     }
 }
 

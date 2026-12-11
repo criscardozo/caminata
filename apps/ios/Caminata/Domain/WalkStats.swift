@@ -42,8 +42,12 @@ extension WalkStats {
         return max(0, end.timeIntervalSince(start) - pauses.pausedTime(within: start...end))
     }
 
+    /// `startedAt` is when Play was pressed. Without it the clock starts at
+    /// the first fix, which is what the live figures use; a finished walk
+    /// passes it so every screen agrees on how long the walk took.
     static func compute(
         from points: [TrackPoint],
+        startedAt: Date? = nil,
         endedAt: Date? = nil,
         pauses: [WalkPause] = []
     ) -> WalkStats {
@@ -82,7 +86,7 @@ extension WalkStats {
         let last = endedAt ?? points[points.count - 1].timestamp
         return WalkStats(
             distance: distance,
-            elapsed: activeDuration(from: first.timestamp, to: last, pauses: pauses),
+            elapsed: activeDuration(from: min(startedAt ?? first.timestamp, first.timestamp), to: last, pauses: pauses),
             movingTime: movingTime,
             elevationGain: elevationGain
         )

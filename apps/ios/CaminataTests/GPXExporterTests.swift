@@ -46,3 +46,16 @@ final class GPXExporterTests: XCTestCase {
         CIOutput.write(Data(gpx.utf8), named: "sample-walk.gpx")
     }
 }
+
+@MainActor
+final class WalkExporterColourTests: XCTestCase {
+    func testAWalkIsRedrawnInTheColourItWasRecordedIn() {
+        var walk = TestRoute.walk()
+        walk.metadata.routeColor = "#0E9F6E"
+        XCTAssertEqual(WalkExporter.routeColor(for: walk, fallback: "#D9293D"), "#0E9F6E")
+    }
+
+    func testAWalkWithNoColourOfItsOwnUsesTheSetting() {
+        XCTAssertEqual(WalkExporter.routeColor(for: TestRoute.walk(), fallback: "#2563EB"), "#2563EB")
+    }
+}

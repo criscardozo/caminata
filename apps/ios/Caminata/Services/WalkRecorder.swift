@@ -85,10 +85,21 @@ final class WalkRecorder {
         let endedAt = current.isPaused ? (current.pauseList.last?.start ?? date) : date
         var closing = current.pauseList
         if closing.last?.end == nil, !closing.isEmpty { closing[closing.count - 1].end = endedAt }
-        let stats = WalkStats.compute(from: recorded, endedAt: endedAt, pauses: closing)
+        metadata = nil
+        // A walk with no fixes has nothing to draw, send or look back on, so
+        // it is not kept: it would only sit in the history as a dead row.
+        guard !recorded.isEmpty else {
+            try store.delete(walkID: current.id)
+            points = []
+            onChange?()
+            var closed = current
+            closed.endedAt = endedAt
+            return Walk(metadata: closed, points: [])
+        }
+
+        let stats = WalkStats.compute(from: recorded, startedAt: current.startedAt, endedAt: endedAt, pauses: closing)
         let finalMetadata = try store.finish(walkID: current.id, endedAt: endedAt, stats: stats)
 
-        metadata = nil
         points = []
         onChange?()
         return Walk(metadata: finalMetadata, points: recorded)
@@ -129,7 +140,11 @@ final class WalkRecorder {
             let endedAt = active.isPaused ? (active.pauseList.last?.start ?? lastActivity) : lastActivity
             var closing = active.pauseList
             if closing.last?.end == nil, !closing.isEmpty { closing[closing.count - 1].end = endedAt }
-            let stats = WalkStats.compute(from: recorded, endedAt: endedAt, pauses: closing)
+            guard !recorded.isEmpty else {
+                try store.delete(walkID: active.id)
+                return
+            }
+            let stats = WalkStats.compute(from: recorded, startedAt: active.startedAt, endedAt: endedAt, pauses: closing)
             try store.finish(walkID: active.id, endedAt: endedAt, stats: stats)
             return
         }
@@ -152,7 +167,17 @@ final class WalkRecorder {
     @discardableResult
     func ingest(_ candidate: TrackPoint, now: Date = Date()) -> FilterDecision {
         guard let metadata else { return .reject(.invalidFix) }
-        guard !metadata.isPaused else { return .reject(.paused) }
+        // Judged by when the fix was taken, not when it arrived: iOS can hand
+        // over a fix from just before the pause after it began, and one taken
+        // during the pause after it ended.
+        guard !metadata.pauseList.contains(where: { $0.contains(candidate.timestamp) }) else {
+            return .reject(.paused)
+        }
+        // Whatever stretch it starts, a fix older than the last one kept would
+        // put the route out of order.
+        if let last = points.last, candidate.timestamp <= last.timestamp {
+            return .reject(.outOfOrder)
+        }
 
         let previous = startsNewStretch ? nil : points.last
         let decision = filter.evaluate(candidate, previous: previous, now: now)

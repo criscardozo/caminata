@@ -258,3 +258,14 @@ final class SpyBroadcaster: WalkBroadcasting {
         published.append(state)
     }
 }
+
+@MainActor
+final class StubPlaceNamer: PlaceNaming {
+    var answer: String?
+    private(set) var asked = 0
+
+    func name(startingAt start: Coordinate, endingAt end: Coordinate) async -> String? {
+        asked += 1
+        return answer
+    }
+}

@@ -124,7 +124,23 @@ final class TrackingViewModel {
         }
         refresh()
         refreshAccount()
-        Task { await uploader.uploadPending() }
+        Task {
+            await nameUnnamedWalks()
+            await uploader.uploadPending()
+        }
+    }
+
+    /// The geocoder needs signal too, and a walk stopped without any keeps its
+    /// date as a name. Walks still waiting to go up get another try, so they
+    /// reach the web named.
+    func nameUnnamedWalks() async {
+        for metadata in uploader.pending() where metadata.name == nil && metadata.uploadedAt == nil {
+            guard let walk = try? store.loadWalk(metadata.id),
+                  let first = walk.coordinates.first,
+                  let last = walk.coordinates.last,
+                  let name = await placeNamer.name(startingAt: first, endingAt: last) else { continue }
+            _ = try? store.describe(walkID: walk.id, name: name)
+        }
     }
 
     func toggleRecording() {

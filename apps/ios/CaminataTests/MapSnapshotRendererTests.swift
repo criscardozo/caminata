@@ -101,3 +101,39 @@ final class MapSnapshotRendererTests: XCTestCase {
         return suite
     }
 }
+
+/// With no signal for map tiles the route is still drawn, on a plain
+/// background, instead of the walk being left with no picture at all.
+final class PlainRouteImageTests: XCTestCase {
+    func testTheRouteIsDrawnWithoutAMap() throws {
+        let start = TestRoute.origin
+        let end = TestRoute.offset(start, northMetres: 500, eastMetres: 0)
+        let image = MapSnapshotRenderer.plainImage(
+            stretches: [[start, end]],
+            size: CGSize(width: 300, height: 300),
+            caption: nil,
+            style: RouteOverlayStyle()
+        )
+        let cg = try XCTUnwrap(image.cgImage)
+
+        // A straight walk north runs through the middle of the frame...
+        let middle = try XCTUnwrap(image.pixel(x: cg.width / 2, y: cg.height / 2))
+        XCTAssertGreaterThan(Int(middle.red), Int(middle.green) + 60)
+        // ...and leaves the edges alone.
+        let edge = try XCTUnwrap(image.pixel(x: cg.width / 10, y: cg.height / 2))
+        XCTAssertLessThan(abs(Int(edge.red) - Int(edge.green)), 20)
+    }
+
+    func testNorthIsUp() throws {
+        let start = TestRoute.origin
+        let end = TestRoute.offset(start, northMetres: 500, eastMetres: 0)
+        let style = RouteOverlayStyle()
+        let image = MapSnapshotRenderer.plainImage(
+            stretches: [[start, end]], size: CGSize(width: 300, height: 300), caption: nil, style: style
+        )
+        let cg = try XCTUnwrap(image.cgImage)
+        // The start marker (green) sits at the bottom, the end marker at the top.
+        let bottom = try XCTUnwrap(image.pixel(x: cg.width / 2, y: Int(Double(cg.height) * 0.885)))
+        XCTAssertGreaterThan(Int(bottom.green), Int(bottom.red))
+    }
+}

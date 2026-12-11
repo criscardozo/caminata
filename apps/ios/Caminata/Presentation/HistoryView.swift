@@ -3,6 +3,7 @@ import SwiftUI
 struct HistoryView: View {
     @State var model: HistoryViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var pendingDeletion: IndexSet?
 
     var body: some View {
         NavigationStack {
@@ -24,7 +25,7 @@ struct HistoryView: View {
                             .buttonStyle(.plain)
                         }
                         .onDelete { offsets in
-                            Task { await model.delete(at: offsets) }
+                            pendingDeletion = offsets
                         }
                     }
                 }
@@ -47,6 +48,22 @@ struct HistoryView: View {
         .onAppear { model.load() }
         .sheet(item: $model.export) { export in
             WalkSummaryView(export: export, emailBody: model.emailBody(for: export))
+        }
+        // Deleting also removes the walk from the web, and nothing brings it
+        // back, so a swipe alone is not enough.
+        .confirmationDialog(
+            "¿Borrar esta caminata?",
+            isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Borrar", role: .destructive) {
+                guard let offsets = pendingDeletion else { return }
+                pendingDeletion = nil
+                Task { await model.delete(at: offsets) }
+            }
+            Button("Cancelar", role: .cancel) { pendingDeletion = nil }
+        } message: {
+            Text("Se borra del teléfono y de la web. No se puede deshacer.")
         }
         .alert("Caminata", isPresented: errorBinding) {
             Button("Entendido", role: .cancel) {}

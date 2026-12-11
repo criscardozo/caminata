@@ -20,6 +20,15 @@ struct WalkSummaryView: View {
                         .scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: 16))
 
+                    if !export.hasMap {
+                        Label(
+                            "No había señal para bajar el mapa. Abrila de nuevo desde el historial cuando tengas conexión y se dibuja sobre el mapa.",
+                            systemImage: "wifi.slash"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+
                     statsGrid
 
                     VStack(spacing: 12) {

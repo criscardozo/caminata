@@ -152,4 +152,18 @@ final class TrackingViewModelTests: XCTestCase {
         XCTAssertEqual(history.walks.count, 1)
         XCTAssertFalse(history.walks[0].isActive)
     }
+
+    func testAWalkStoppedWithNoSignalGetsItsNameOnALaterLaunch() async throws {
+        let namer = StubPlaceNamer()
+        namer.answer = "Palermo"
+        model = TrackingViewModel(store: store, recorder: recorder, exporter: exporter, placeNamer: namer, broadcaster: broadcaster)
+        let points = TestRoute.lShaped()
+        let metadata = try store.createWalk(startedAt: TestRoute.start)
+        for point in points { try store.append(point, to: metadata.id) }
+        try store.finish(walkID: metadata.id, endedAt: points[points.count - 1].timestamp)
+
+        await model.nameUnnamedWalks()
+
+        XCTAssertEqual(try store.loadMetadata(metadata.id).name, "Palermo")
+    }
 }

@@ -7,6 +7,7 @@ struct TrackingView: View {
     @State private var camera: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var showingHistory = false
     @State private var showingSettings = false
+    @State private var confirmingStop = false
     @Namespace private var mapScope
 
     var body: some View {
@@ -176,7 +177,7 @@ struct TrackingView: View {
                 .tint(model.isPaused ? .green : .orange)
 
                 Button {
-                    model.stop()
+                    confirmingStop = true
                 } label: {
                     Label("Detener", systemImage: "stop.fill")
                         .font(.title3.weight(.semibold))
@@ -185,6 +186,14 @@ struct TrackingView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
+                // Stopping cannot be undone and sits right beside Pause, so a
+                // slip of the thumb must not end the walk.
+                .confirmationDialog("¿Terminar la caminata?", isPresented: $confirmingStop, titleVisibility: .visible) {
+                    Button("Terminar", role: .destructive) { model.stop() }
+                    Button("Seguir caminando", role: .cancel) {}
+                } message: {
+                    Text("Se dibuja el mapa y ya no se puede seguir sumando a esta caminata.")
+                }
             }
         } else {
             Button {

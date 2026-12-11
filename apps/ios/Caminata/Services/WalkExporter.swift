@@ -8,6 +8,10 @@ struct WalkExport: Identifiable {
     let imageURL: URL
     let gpxURL: URL
 
+    /// False when the map tiles could not be fetched and the route was drawn
+    /// on a plain background instead.
+    var hasMap = true
+
     /// Set once the walk is known to be in the cloud, because a link to a walk
     /// that never got there opens a page that cannot show it.
     var webURL: URL?
@@ -36,10 +40,11 @@ struct WalkExporter: WalkExporting {
         var renderer = renderer
         renderer.style.routeColor = RouteColor.uiColor(from: Self.routeColor(for: walk, fallback: settings.routeColorHex))
 
-        let image = try await renderer.render(
+        let rendered = try await renderer.renderAllowingNoMap(
             walk: walk,
             caption: settings.captionOnImage ? WalkFormatting.summaryCaption(for: walk) : nil
         )
+        let image = rendered.image
 
         let directory = fileManager.temporaryDirectory
             .appendingPathComponent("CaminataExports/\(walk.id.uuidString)", isDirectory: true)
@@ -61,7 +66,8 @@ struct WalkExporter: WalkExporting {
             name: name,
             image: image,
             imageURL: imageURL,
-            gpxURL: gpxURL
+            gpxURL: gpxURL,
+            hasMap: rendered.hasMap
         )
     }
 

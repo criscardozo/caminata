@@ -42,11 +42,13 @@ refuses a `public` path outside the directory holding the config, so a
 
 ## How it works
 
-- **Recording** — `LocationTracker` wraps `CLLocationManager` at navigation
-  accuracy with automatic pausing disabled, because iOS does not reliably resume
+- **Recording** — `LocationTracker` wraps `CLLocationManager` at `Best`
+  accuracy (not `BestForNavigation`, which is meant for a phone charging in a
+  car) with automatic pausing disabled, because iOS does not reliably resume
   it mid-walk. When-in-use authorisation plus the `location` background mode is
   enough to keep updates flowing in the background, so the app never asks for
-  always-on location.
+  always-on location. Stop asks for confirmation, and a walk stopped before
+  its first fix is not kept. Every screen times a walk from Play, minus pauses.
 - **Filtering** — `LocationPointFilter` drops fixes that are inaccurate (worse
   than 50 m), out of order, within 3 m of the previous one (standing-still
   jitter), or implausibly fast (a GPS teleport). Age is only checked for the
@@ -83,10 +85,15 @@ refuses a `public` path outside the directory holding the config, so a
   `LiveWalkState` to the Live Activity (`WalkLiveActivity`, ActivityKit) and to
   the watch (`WatchLink`, WatchConnectivity application context). The clock
   runs on its own from `clockStart` and freezes at `pausedAt`, so updates go
-  out only on a pause change or every 15 s. The watch sends `pause`/`resume`
-  back as messages; the phone does all the recording. While walking they show
-  the elapsed time large and the distance small, no pace; the finished-walk
-  summary keeps the pace.
+  out only on a pause change or every 15 s, plus every 2 min to keep the
+  activity's stale date (5 min) fresh: if the app dies mid-walk, the lock
+  screen says to reopen it instead of running a clock nothing is recording.
+  The lock screen and the expanded Dynamic Island have a Pause/Resume button,
+  a `LiveActivityIntent` that runs in the app; the watch sends `pause`/`resume`
+  as messages, and both reach `TrackingViewModel` through the same handler,
+  which is why the model is made once, in `CaminataApp`. The phone does all the
+  recording. While walking they show the elapsed time large and the distance
+  small, no pace; the finished-walk summary keeps the pace.
 - **One shared history** — every walk lives in a single `walks/{walkId}`
   collection. Only `cardozocristian@gmail.com` and
   `pereznatalialourdes@gmail.com` get in. The list is in three places that must
@@ -94,10 +101,21 @@ refuses a `public` path outside the directory holding the config, so a
   `apps/ios/Caminata/Cloud/Household.swift` and `HOUSEHOLD` in
   `apps/web/app.js` (those two only explain the refusal to anyone else).
 - **Names and colour** — a walk is named after the suburb it started in
-  (`CLGeocoder`), and can be renamed on the web. The route colour and whether
-  the emailed image carries a caption (off by default) are in Settings.
-  The phone writes with `merge: true` so it never overwrites a name set on
-  the web.
+  (`CLGeocoder`; retried on the next launch if there was no signal), and can be
+  renamed on the web or on the phone (long press in the history). The route
+  colour and whether the emailed image carries a caption (off by default) are
+  in Settings; each walk keeps the colour it was recorded in. The phone writes
+  with `merge: true` and leaves `name` out unless the name changed on the
+  phone, so it never overwrites a name set on the web.
+- **Catch-up uploads** — `CloudWalk.format` is the shape of the document;
+  each walk records the format it went up as (`cloudFormat`). Bumping it sends
+  the walks that lack something up again, once, without their name.
+- **Deleting** — on the phone it removes the walk everywhere, and needs a
+  signed-in account for an uploaded walk. On the web it removes only the cloud
+  copy; the phone keeps its own.
+- **No signal at the end** — if the map tiles cannot be fetched, the route is
+  drawn on a plain background and the summary says so; reopening the walk from
+  the history draws it on a map.
 
 There are no Cloud Functions. The phone writes to Firestore directly and the web
 page reads directly, with `firebase/firestore.rules` as the only thing standing
@@ -222,12 +240,20 @@ exercised against a stub.
 Simulator names change with each Xcode; `xcrun simctl list devices available`
 shows the current ones.
 
-The rules are not in the Xcode suite. Test a change to them against the
-Firestore emulator before deploying, with unsigned ID tokens forged for each
-case (a household email, an outsider, an unverified email) and documents that
-are too big or the wrong shape. Port 8080 is often taken on this machine, so
-give the emulator another one, e.g. `8187`. Deploy the rules **before** a build
-that writes a new field reaches the phone, or its uploads will be refused.
+The rules are not in the Xcode suite. `firebase/test-rules.sh` runs them
+against the Firestore emulator (on 8187, since 8080 is often taken here) with
+unsigned ID tokens forged for each case: both household accounts, an
+outsider, an unverified email, and documents that are too big or the wrong
+shape. Add a case with every change to the rules, run it, and deploy the rules
+**before** a build that writes a new field reaches the phone, or its uploads
+will be refused. The standalone `firebase` binary in `/usr/local/bin` is
+x86_64 and needs Rosetta; the script falls back to `npx firebase-tools`, and
+so can a deploy.
+
+`vercel.json` sends a `Content-Security-Policy-Report-Only` header: it blocks
+nothing, it only logs to the browser console what an enforced policy would
+block. Once a session of signing in, browsing and downloading an image logs
+nothing, rename it to `Content-Security-Policy`.
 
 The web page has no build and no test suite. To look at it:
 
@@ -301,7 +327,7 @@ it does, it needs the same 7-day reinstall.
 
 ## Releases
 
-Every version that goes to the phone is tagged (`v0.1.0` … `v0.4.2`) and
+Every version that goes to the phone is tagged (`v0.1.0` … `v0.5.0`) and
 pushed. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
 `apps/ios/project.yml`. The web deploys itself: Vercel builds every push to
 `main` (root `vercel.json`, `outputDirectory: apps/web`).

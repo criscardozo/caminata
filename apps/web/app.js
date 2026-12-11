@@ -8,6 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import {
   collection,
+  deleteDoc,
   doc,
   getDocs,
   getFirestore,
@@ -55,7 +56,9 @@ let selectedId = null;
 
 // --- formatting, kept in step with WalkFormatting.swift -------------------
 
-const metres = (v) => (v < 1000 ? `${Math.round(v)} m` : `${(v / 1000).toFixed(2)} km`);
+// Decimal comma, as the app writes it.
+const metres = (v) =>
+  v < 1000 ? `${Math.round(v)} m` : `${(v / 1000).toFixed(2).replace(".", ",")} km`;
 
 function duration(seconds) {
   const total = Math.round(seconds);
@@ -77,6 +80,24 @@ function pace(distance, movingTime) {
 const longDate = (d) =>
   d.toLocaleString("es-AR", { dateStyle: "long", timeStyle: "short" });
 const shortDate = (d) => d.toLocaleDateString("es-AR", { dateStyle: "medium" });
+
+const monthTitle = (d) => {
+  const text = d.toLocaleDateString("es-AR", { month: "long", year: "numeric" });
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+/// Firebase's sign-in errors arrive in English and in code; these are the ones
+/// a person can actually run into.
+function authMessage(error) {
+  const messages = {
+    "auth/popup-blocked": "El navegador bloqueó la ventana para entrar. Permití ventanas emergentes para este sitio y probá de nuevo.",
+    "auth/network-request-failed": "No hay conexión. Probá de nuevo cuando vuelva.",
+    "auth/unauthorized-domain": "Este dominio no está autorizado para entrar. Hay que agregarlo en Firebase Auth.",
+    "auth/too-many-requests": "Demasiados intentos seguidos. Esperá un rato y probá de nuevo.",
+    "auth/user-disabled": "Esa cuenta está deshabilitada.",
+  };
+  return messages[error.code] ?? "No se pudo entrar con Google. Probá de nuevo.";
+}
 
 const fallbackName = (walk) => `Caminata del ${shortDate(walk.startedAt)}`;
 const displayName = (walk) => (walk.name?.trim() ? walk.name.trim() : fallbackName(walk));
@@ -246,10 +267,10 @@ function select(id) {
   if (!walk) return;
   selectedId = id;
 
-  for (const node of document.querySelectorAll(".walk-list li")) {
+  for (const node of document.querySelectorAll(".walk-list li[data-id]")) {
     const on = node.dataset.id === id;
     node.classList.toggle("selected", on);
-    node.setAttribute("aria-current", on ? "true" : "false");
+    node.querySelector(".row-main").setAttribute("aria-current", on ? "true" : "false");
   }
 
   el("walk-name").value = walk.name ?? "";
@@ -263,43 +284,90 @@ function renderList() {
   list.innerHTML = "";
   el("walk-count").textContent = walks.length;
 
+  // Grouped by month, newest first, each with its total distance.
+  let month = null;
   for (const walk of walks) {
+    const key = `${walk.startedAt.getFullYear()}-${walk.startedAt.getMonth()}`;
+    if (key !== month) {
+      month = key;
+      const total = walks
+        .filter((w) => w.startedAt.getFullYear() === walk.startedAt.getFullYear()
+          && w.startedAt.getMonth() === walk.startedAt.getMonth())
+        .reduce((sum, w) => sum + w.distance, 0);
+      const head = document.createElement("li");
+      head.className = "month-head";
+      const label = document.createElement("span");
+      label.textContent = monthTitle(walk.startedAt);
+      const sum = document.createElement("span");
+      sum.className = "month-total";
+      sum.textContent = metres(total);
+      head.append(label, sum);
+      list.append(head);
+    }
+
     const item = document.createElement("li");
     item.dataset.id = walk.id;
-    item.tabIndex = 0;
-    item.setAttribute("role", "button");
 
-    const text = document.createElement("div");
-    text.className = "row-text";
+    // The row itself is a button, beside -- not around -- the info button:
+    // a button inside a button is invalid, and screen readers lose the inner one.
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "row-main";
     const name = document.createElement("span");
     name.className = "row-name";
     name.textContent = displayName(walk);
     const date = document.createElement("span");
     date.className = "row-date";
     date.textContent = `${shortDate(walk.startedAt)} · ${metres(walk.distance)}`;
-    text.append(name, date);
+    main.append(name, date);
 
     const info = document.createElement("button");
     info.className = "row-info";
     info.type = "button";
     info.setAttribute("aria-label", `Ver los números de ${displayName(walk)}`);
     info.innerHTML =
-      '<svg viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.5"/></svg>';
+      '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.5"/></svg>';
     info.addEventListener("click", (event) => {
       event.stopPropagation();
       openStats(walk);
     });
 
-    item.append(text, info);
+    item.append(main, info);
+    // On the row rather than the button, so the whole row is a target; the
+    // button is what the keyboard and screen readers reach.
     item.addEventListener("click", () => select(walk.id));
-    item.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        select(walk.id);
-      }
-    });
     list.append(item);
   }
+}
+
+/// Removes a walk from the web. The phone keeps its own copy: deleting there
+/// is what removes it everywhere.
+async function deleteSelected() {
+  const walk = walks.find((w) => w.id === selectedId);
+  if (!walk) return;
+  const ok = confirm(
+    `¿Borrar «${displayName(walk)}» de la web?\n\nEl teléfono conserva su copia. No se puede deshacer.`,
+  );
+  if (!ok) return;
+
+  try {
+    await deleteDoc(doc(db, "walks", walk.id));
+  } catch (error) {
+    hint("No se pudo borrar");
+    console.error(error);
+    return;
+  }
+
+  const index = walks.indexOf(walk);
+  walks.splice(index, 1);
+  if (walks.length === 0) {
+    show("history", false);
+    show("empty", true);
+    return;
+  }
+  renderList();
+  select(walks[Math.min(index, walks.length - 1)].id);
+  hint("Borrada");
 }
 
 // --- wiring ---------------------------------------------------------------
@@ -349,12 +417,14 @@ el("sign-in").addEventListener("click", async () => {
     await signInWithPopup(auth, new GoogleAuthProvider());
   } catch (error) {
     // Closing the popup is a decision, not a failure worth a red screen.
-    if (error.code === "auth/popup-closed-by-user") return;
-    fail(error.message);
+    if (error.code === "auth/popup-closed-by-user" || error.code === "auth/cancelled-popup-request") return;
+    console.error(error);
+    fail(authMessage(error));
   }
 });
 
 el("sign-out").addEventListener("click", () => signOut(auth));
+el("delete").addEventListener("click", deleteSelected);
 
 onAuthStateChanged(auth, async (user) => {
   show("error", false);
@@ -405,6 +475,11 @@ onAuthStateChanged(auth, async (user) => {
         ?.scrollIntoView({ block: "nearest" });
     }
   } catch (error) {
-    fail(error.message);
+    console.error(error);
+    fail(
+      error.code === "permission-denied"
+        ? "Esta cuenta no tiene permiso para ver las caminatas."
+        : "No se pudieron traer las caminatas. Revisá la conexión y recargá la página.",
+    );
   }
 });

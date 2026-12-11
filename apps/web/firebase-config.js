@@ -1,8 +1,8 @@
 // Not a secret: a Firebase web config is public by design. These exact values
 // are served to every visitor in this file, so hiding them from the repo would
 // buy nothing. What actually guards the data is firebase/firestore.rules,
-// which allows a signed-in account to touch only its own walks, plus the
-// authorised-domain list on the project.
+// which let in only the household's two accounts, plus the authorised-domain
+// list on the project.
 //
 // This is the one difference from the iOS GoogleService-Info.plist, which is
 // NOT committed: that one ships inside a signed binary nobody downloads, so

@@ -32,6 +32,8 @@ service cloud.firestore {
            ])
         && request.resource.data.startedAt is timestamp
         && request.resource.data.endedAt is timestamp
+        && request.resource.data.endedAt >= request.resource.data.startedAt
+        && request.resource.data.uploadedAt is timestamp
         && request.resource.data.distance is number
         && request.resource.data.distance >= 0
         && request.resource.data.movingTime is number
